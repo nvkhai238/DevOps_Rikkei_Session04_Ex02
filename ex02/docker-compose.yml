@@ -1,0 +1,36 @@
+services:
+  backend:
+    build: ./backend            # storex-backend is not on Docker Hub, build it from source
+    image: storex-backend:v3
+    ports:
+      - "8080:8080"             # only the backend is published to the host
+    environment:
+      - DB_HOST=postgres
+      - DB_NAME=${DB_NAME:?set DB_NAME in .env}
+      - DB_USER=${DB_USER:?set DB_USER in .env}
+      - DB_PASS=${DB_PASS:?set DB_PASS in .env}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - storex-net
+
+  postgres:
+    image: postgres:13
+    # no "ports:" -> PostgreSQL is reachable only from containers on storex-net
+    environment:
+      - POSTGRES_DB=${DB_NAME:?set DB_NAME in .env}
+      - POSTGRES_USER=${DB_USER:?set DB_USER in .env}
+      - POSTGRES_PASSWORD=${DB_PASS:?set DB_PASS in .env}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+    networks:
+      - storex-net
+
+networks:
+  storex-net:
+    name: storex-net
+    driver: bridge
